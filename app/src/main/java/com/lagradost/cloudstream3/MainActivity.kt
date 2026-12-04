@@ -1366,10 +1366,6 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 // without any manual setup.
                 val seededSidStreamDefaults = RepositoryManager.seedSidStreamDefaults()
                 if (seededSidStreamDefaults) {
-                    if (DataStoreHelper.currentHomePage == null) {
-                        DataStoreHelper.currentHomePage =
-                            RepositoryManager.SIDSTREAM_DEFAULT_PROVIDER
-                    }
                     // Refresh repository dependent UI (setup / extensions screens).
                     main { afterRepositoryLoadedEvent.invoke(true) }
                 }

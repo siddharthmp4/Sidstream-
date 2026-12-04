@@ -15,6 +15,7 @@ import com.lagradost.cloudstream3.plugins.PluginManager.deletePlugin
 import com.lagradost.cloudstream3.plugins.PluginManager.getPluginPath
 import com.lagradost.cloudstream3.plugins.PluginManager.unloadPlugin
 import com.lagradost.cloudstream3.plugins.RepositoryManager.PREBUILT_REPOSITORIES
+import com.lagradost.cloudstream3.plugins.RepositoryManager.SIDSTREAM_REPO_NAME_OVERRIDES
 import com.lagradost.cloudstream3.plugins.RepositoryManager.addRepository
 import com.lagradost.cloudstream3.plugins.RepositoryManager.convertRawGitUrl
 import com.lagradost.cloudstream3.plugins.RepositoryManager.parseRepoUrl
@@ -92,12 +93,18 @@ object AndroidRepositoryManager : RepositoryManager {
              * */
             require(parsedRepository.pluginLists.size <= 10)
 
-            /** Add this as a new repository -> replaces the old data with new icon,name and description */
+            /**
+             * Add this as a new repository -> replaces the old data with new icon,name and description
+             *
+             * SidStream: keep the branded display names for the bundled repositories
+             * instead of the names from the upstream repository manifests.
+             */
+            val displayName = SIDSTREAM_REPO_NAME_OVERRIDES[url] ?: parsedRepository.name
             addRepository(
                 RepositoryData(
                     iconUrl = parsedRepository.iconUrl,
                     url = url,
-                    name = parsedRepository.name,
+                    name = displayName,
                     description = parsedRepository.description
                 )
             )
@@ -157,7 +164,7 @@ object AndroidRepositoryManager : RepositoryManager {
             val info = RepositoryInfo(
                 iconUrl = parsedRepository.iconUrl,
                 url = url,
-                name = parsedRepository.name,
+                name = SIDSTREAM_REPO_NAME_OVERRIDES[url] ?: parsedRepository.name,
                 description = parsedRepository.description,
             )
             info to plugins

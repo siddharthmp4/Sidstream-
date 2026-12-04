@@ -19,10 +19,7 @@ name: Build SidStream APK
 
 on:
   push:
-    # NOTE: "arena/c4d41e67-sidstream" is only here so the pre-merge branch can
-    # be used to verify this workflow end-to-end. Safe to delete afterwards;
-    # merges to main/master trigger it as usual.
-    branches: [ main, master, arena/c4d41e67-sidstream ]
+    branches: [ main, master ]
     paths-ignore:
       - '*.md'
       - 'docs/**'

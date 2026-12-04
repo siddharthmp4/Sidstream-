@@ -159,7 +159,9 @@ jobs:
           # Drop stale apk assets from previous builds. The in-app updater reads
           # the FIRST apk asset of the latest release, so a leftover older
           # version-named apk would block update detection.
-          gh release view "$TAG" --json assets \
+          # NB: use the REST API here - `gh release view --json assets` exposes
+          # GraphQL node ids (RA_...) which the REST delete endpoint rejects.
+          gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" \
             --jq '.assets[] | select(.name | endswith(".apk")) | .id' | while read -r asset_id; do
             gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/assets/${asset_id}"
           done

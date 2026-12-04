@@ -229,3 +229,6 @@ fabric.properties
 
 # SidStream CI: cached generated keystore (never commit)
 .sidstream-signing/
+
+# SidStream signing key material (NEVER commit)
+sidstream-signing/

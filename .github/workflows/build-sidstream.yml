@@ -117,13 +117,29 @@ jobs:
           MDL_API_KEY: ${{ secrets.MDL_API_KEY }}
 
       - name: Verify APK is signed
+        env:
+          # SHA-256 of the permanent SidStream release certificate
+          # (sidstream-signing/cert.pem, alias "sidstream", valid until 2056).
+          # If this check fails, the APK was NOT signed with the permanent key
+          # (e.g. SIDSTREAM_* repository secrets are missing/wrong and the CI
+          # fell back to a generated keystore) -> in-place updates would break
+          # with package/signature conflicts, so fail the build instead.
+          EXPECTED_SIGNER_SHA256: "2d:30:a7:4e:81:3a:39:64:b0:f9:f3:15:53:ab:c0:c1:e8:0b:70:8c:77:d3:9b:c6:64:0d:21:d0:58:da:90:7b"
         run: |
           APK="$(ls app/build/outputs/apk/stable/release/*.apk | head -n 1)"
           test -n "$APK"
           SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           BUILD_TOOLS="$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)"
           "$BUILD_TOOLS/apksigner" verify --print-certs "$APK"
-          echo "Signed APK: $APK"
+          ACTUAL_SHA256="$("$BUILD_TOOLS/apksigner" verify --print-certs "$APK" \
+            | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' \
+            | head -n 1 | tr '[:upper:]' '[:lower:]')"
+          echo "Signer SHA-256 digest: $ACTUAL_SHA256"
+          if [ "$ACTUAL_SHA256" != "$EXPECTED_SIGNER_SHA256" ]; then
+            echo "::error::APK is not signed with the permanent SidStream key. Expected $EXPECTED_SIGNER_SHA256 but got '$ACTUAL_SHA256'. Check that the SIDSTREAM_KEYSTORE_BASE64 / SIDSTREAM_STORE_PASSWORD / SIDSTREAM_KEY_ALIAS / SIDSTREAM_KEY_PASSWORD repository secrets are set correctly."
+            exit 1
+          fi
+          echo "Signed with the permanent SidStream key: $APK"
 
       - name: Prepare SidStream.apk
         id: dist

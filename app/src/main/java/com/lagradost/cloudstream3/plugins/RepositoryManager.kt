@@ -100,6 +100,64 @@ object RepositoryManager {
     val PREBUILT_REPOSITORIES: Array<RepositoryData> by lazy {
         getKey<Array<RepositoryData>>("PREBUILT_REPOSITORIES") ?: emptyArray()
     }
+
+    // region SidStream: pre-configured repositories for a zero-setup experience
+
+    /**
+     * SidStream: repositories bundled with the app. They are added automatically
+     * on the first launch (see [seedSidStreamDefaults]) so users never have to
+     * add them manually.
+     */
+    val SIDSTREAM_DEFAULT_REPOSITORIES: Array<RepositoryData> = arrayOf(
+        RepositoryData(
+            iconUrl = "https://raw.githubusercontent.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/refs/heads/builds/cnc.png",
+            name = "Sidify Movie and TV",
+            url = "https://raw.githubusercontent.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/refs/heads/builds/CNC.json",
+            description = "Pre-configured SidStream repository (all languages)",
+        ),
+        RepositoryData(
+            iconUrl = "https://raw.githubusercontent.com/phisher98/TVVVV/refs/heads/main/Icons/RepoIcon.png",
+            name = "SidStream",
+            url = "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/repo.json",
+            description = "Pre-configured SidStream repository",
+        ),
+    )
+
+    /**
+     * SidStream: display-name overrides for the bundled repositories.
+     * When a repository syncs, the app normally rewrites the stored name with
+     * the name from the repository manifest. These overrides keep the
+     * SidStream branding stable across syncs.
+     */
+    val SIDSTREAM_REPO_NAME_OVERRIDES: Map<String, String> = mapOf(
+        "https://raw.githubusercontent.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/refs/heads/builds/CNC.json"
+            to "Sidify Movie and TV",
+        "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/repo.json"
+            to "SidStream",
+    )
+
+    /** DataStore key that marks the SidStream defaults as already seeded. */
+    const val SIDSTREAM_SEEDED_KEY = "SIDSTREAM_SEEDED_DEFAULTS"
+
+    /**
+     * SidStream: seeds the bundled repositories exactly once, on the first
+     * launch of the app. Safe to call on every app start; it only seeds when
+     * nothing has been seeded yet, so repositories the user removes later
+     * never come back.
+     *
+     * @return true if the defaults were seeded during this call.
+     */
+    suspend fun seedSidStreamDefaults(): Boolean {
+        if (getKey<Boolean>(SIDSTREAM_SEEDED_KEY) == true) {
+            return false
+        }
+        setKey(SIDSTREAM_SEEDED_KEY, true)
+        SIDSTREAM_DEFAULT_REPOSITORIES.forEach { addRepository(it) }
+        return true
+    }
+
+    // endregion
+
     private val GH_REGEX =
         Regex("^https://raw.githubusercontent.com/([A-Za-z0-9-]+)/([A-Za-z0-9_.-]+)/(.*)$")
 

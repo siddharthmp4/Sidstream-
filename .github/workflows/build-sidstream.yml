@@ -130,13 +130,14 @@ jobs:
           test -n "$APK"
           SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           BUILD_TOOLS="$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)"
-          "$BUILD_TOOLS/apksigner" verify --print-certs "$APK"
-          ACTUAL_SHA256="$("$BUILD_TOOLS/apksigner" verify --print-certs "$APK" \
-            | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' \
-            | head -n 1 | tr '[:upper:]' '[:lower:]')"
+          CERTS="$("$BUILD_TOOLS/apksigner" verify --print-certs "$APK" 2>&1)"
+          echo "$CERTS"
+          # Format-independent extraction: first SHA-256 fingerprint in the output.
+          ACTUAL_SHA256="$(printf '%s\n' "$CERTS" | grep -oE '([0-9a-fA-F]{2}:){31}[0-9a-fA-F]{2}' | head -n 1 | tr '[:upper:]' '[:lower:]')"
           echo "Signer SHA-256 digest: $ACTUAL_SHA256"
           if [ "$ACTUAL_SHA256" != "$EXPECTED_SIGNER_SHA256" ]; then
-            echo "::error::APK is not signed with the permanent SidStream key. Expected $EXPECTED_SIGNER_SHA256 but got '$ACTUAL_SHA256'. Check that the SIDSTREAM_KEYSTORE_BASE64 / SIDSTREAM_STORE_PASSWORD / SIDSTREAM_KEY_ALIAS / SIDSTREAM_KEY_PASSWORD repository secrets are set correctly."
+            DUMP="$(printf '%s' "$CERTS" | head -c 600 | tr '\n\r' '|  ')"
+            echo "::error::Signing key verification failed. Expected $EXPECTED_SIGNER_SHA256, parsed '$ACTUAL_SHA256'. apksigner output: $DUMP"
             exit 1
           fi
           echo "Signed with the permanent SidStream key: $APK"

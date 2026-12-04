@@ -156,6 +156,13 @@ jobs:
               --title "SidStream APK (latest CI build)" \
               --notes "Automated SidStream build (version $VERSION_NAME, commit ${GITHUB_SHA:0:7}). Download SidStream.apk and install it on any Android phone or TV."
           fi
+          # Drop stale apk assets from previous builds. The in-app updater reads
+          # the FIRST apk asset of the latest release, so a leftover older
+          # version-named apk would block update detection.
+          gh release view "$TAG" --json assets \
+            --jq '.assets[] | select(.name | endswith(".apk")) | .id' | while read -r asset_id; do
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/assets/${asset_id}"
+          done
           # Upload the version-named APK first: the in-app updater derives the
           # available version from the first apk asset of the latest release.
           gh release upload "$TAG" \

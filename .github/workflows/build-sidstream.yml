@@ -1,0 +1,165 @@
+name: Build SidStream APK
+
+# Builds the SidStream app (rebranded CloudStream fork) and publishes a
+# signed, installable SidStream.apk as a workflow artifact + GitHub Release.
+#
+# Signing:
+#   * Preferred: add repository secrets SIDSTREAM_KEYSTORE_BASE64 (base64 of a
+#     .jks/.keystore), SIDSTREAM_STORE_PASSWORD, SIDSTREAM_KEY_ALIAS and
+#     SIDSTREAM_KEY_PASSWORD. The release APK is then signed with your key.
+#   * Fallback: if no keystore secret is set, the workflow generates a keystore
+#     once and caches it in the repo, so all builds stay signature-compatible
+#     (in-place updates keep working) without any manual setup.
+#
+# Release assets: the release (tag "sidstream-latest") contains BOTH
+#   <versionName>.apk (uploaded first) and SidStream.apk. The in-app updater
+#   parses the version out of the FIRST apk asset and compares it with the
+#   installed versionName, so the version-named file must stay first. The app
+#   then offers in-app updates only when gradle/libs.versions.toml is bumped.
+
+on:
+  push:
+    branches: [ main, master ]
+    paths-ignore:
+      - '*.md'
+      - 'docs/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: "sidstream-apk"
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      # Restores the generated keystore from a previous run (only used when no
+      # keystore secret is configured, see the signing step below).
+      - name: Restore generated SidStream keystore
+        uses: actions/cache@v5
+        with:
+          path: .sidstream-signing
+          key: sidstream-keystore-v1
+
+      - name: Resolve SidStream signing key
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SIDSTREAM_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.SIDSTREAM_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SIDSTREAM_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SIDSTREAM_KEY_PASSWORD }}
+        run: |
+          set -eu
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "Using SidStream signing key from repository secrets."
+            SECRET_KEYSTORE="$RUNNER_TEMP/sidstream-secrets.keystore"
+            echo "$KEYSTORE_BASE64" | base64 -d > "$SECRET_KEYSTORE"
+            KEYSTORE_PATH="$SECRET_KEYSTORE"
+            ALIAS="${KEY_ALIAS:-sidstream}"
+            STORE_PASSWORD="${STORE_PASSWORD:-sidstream}"
+            KEY_PASSWORD="${KEY_PASSWORD:-$STORE_PASSWORD}"
+          else
+            GENERATED_KEYSTORE="$GITHUB_WORKSPACE/.sidstream-signing/sidstream.keystore"
+            if [ ! -f "$GENERATED_KEYSTORE" ]; then
+              echo "::warning title=Using generated signing key::SIDSTREAM_KEYSTORE_BASE64 is not set. A keystore is generated once and cached so builds stay signature-compatible. Add SIDSTREAM_KEYSTORE_BASE64 (plus SIDSTREAM_STORE_PASSWORD, SIDSTREAM_KEY_ALIAS, SIDSTREAM_KEY_PASSWORD) as repository secrets to control the signing key yourself."
+              mkdir -p "$(dirname "$GENERATED_KEYSTORE")"
+              keytool -genkeypair \
+                -keystore "$GENERATED_KEYSTORE" \
+                -storepass sidstream -keypass sidstream -alias sidstream \
+                -keyalg RSA -keysize 2048 -validity 10950 \
+                -dname "CN=SidStream, OU=Mobile, O=SidStream, L=Jamshedpur, ST=Jharkhand, C=IN"
+            else
+              echo "Reusing cached generated SidStream keystore."
+            fi
+            KEYSTORE_PATH="$GENERATED_KEYSTORE"
+            ALIAS="sidstream"
+            STORE_PASSWORD="sidstream"
+            KEY_PASSWORD="sidstream"
+          fi
+          {
+            echo "keystore_path=$KEYSTORE_PATH"
+            echo "key_alias=$ALIAS"
+            echo "store_password=$STORE_PASSWORD"
+            echo "key_password=$KEY_PASSWORD"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      # Stable flavor + release build type, signed via the "sidstream" signing
+      # config in app/build.gradle.kts (env vars above).
+      - name: Build SidStream release APK
+        run: ./gradlew assembleStableRelease
+        env:
+          SIDSTREAM_KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
+          SIDSTREAM_STORE_PASSWORD: ${{ steps.signing.outputs.store_password }}
+          SIDSTREAM_KEY_ALIAS: ${{ steps.signing.outputs.key_alias }}
+          SIDSTREAM_KEY_PASSWORD: ${{ steps.signing.outputs.key_password }}
+          SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
+          SIMKL_CLIENT_SECRET: ${{ secrets.SIMKL_CLIENT_SECRET }}
+          MAL_KEY: ${{ secrets.MAL_KEY }}
+          ANILIST_KEY: ${{ secrets.ANILIST_KEY }}
+          MDL_API_KEY: ${{ secrets.MDL_API_KEY }}
+
+      - name: Verify APK is signed
+        run: |
+          APK="$(ls app/build/outputs/apk/stable/release/*.apk | head -n 1)"
+          test -n "$APK"
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BUILD_TOOLS="$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)"
+          "$BUILD_TOOLS/apksigner" verify --print-certs "$APK"
+          echo "Signed APK: $APK"
+
+      - name: Prepare SidStream.apk
+        id: dist
+        run: |
+          mkdir -p sidstream-dist
+          cp app/build/outputs/apk/stable/release/*.apk sidstream-dist/SidStream.apk
+          VERSION_NAME="$(grep -E '^versionName' gradle/libs.versions.toml | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')"
+          test -n "$VERSION_NAME"
+          cp sidstream-dist/SidStream.apk "sidstream-dist/${VERSION_NAME}.apk"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          ls -lh sidstream-dist/
+
+      - name: Upload SidStream.apk artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: SidStream.apk
+          path: sidstream-dist/SidStream.apk
+          if-no-files-found: error
+
+      - name: Publish SidStream release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION_NAME: ${{ steps.dist.outputs.version_name }}
+        run: |
+          set -eu
+          TAG="sidstream-latest"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" \
+              --target "$GITHUB_SHA" \
+              --title "SidStream APK (latest CI build)" \
+              --notes "Automated SidStream build (version $VERSION_NAME, commit ${GITHUB_SHA:0:7}). Download SidStream.apk and install it on any Android phone or TV."
+          fi
+          # Upload the version-named APK first: the in-app updater derives the
+          # available version from the first apk asset of the latest release.
+          gh release upload "$TAG" \
+            "sidstream-dist/${VERSION_NAME}.apk" \
+            "sidstream-dist/SidStream.apk" \
+            --clobber
+          gh release view "$TAG"

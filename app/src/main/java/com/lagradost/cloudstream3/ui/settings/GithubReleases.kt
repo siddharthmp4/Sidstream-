@@ -42,9 +42,12 @@ object GithubReleases : GithubRepository {
         @JsonProperty("object") @SerialName("object") val githubObject: GithubObject,
     )
 
-    const val APK_USERNAME = "recloudstream"
-    const val APK_REPOSITORY = "cloudstream"
-    const val APK_PRERELEASE = "pre-release"
+    // SidStream: in-app updates are served from this fork's own CI releases
+    // (see .github/workflows/build-sidstream.yml), so the app never offers to
+    // install the original CloudStream and updates stay signature-compatible.
+    const val APK_USERNAME = "siddharthmp4"
+    const val APK_REPOSITORY = "Sidstream-"
+    const val APK_PRERELEASE = "sidstream-latest"
     const val APK_CONTENT_TYPE = "application/vnd.android.package-archive"
 
     private val defaultHeaders = mapOf("Accept" to "application/vnd.github.v3+json")

@@ -64,6 +64,7 @@ import com.jaredrummler.android.colorpicker.ColorPickerDialogListener
 import com.lagradost.cloudstream3.APIHolder.allProviders
 import com.lagradost.cloudstream3.APIHolder.apis
 import com.lagradost.cloudstream3.APIHolder.initAll
+import com.lagradost.cloudstream3.AutoDownloadMode
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.getKey
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.removeKey
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.setKey
@@ -89,6 +90,7 @@ import com.lagradost.cloudstream3.network.initClient
 import com.lagradost.cloudstream3.plugins.PluginManager
 import com.lagradost.cloudstream3.plugins.PluginManager.___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins
 import com.lagradost.cloudstream3.plugins.PluginManager.loadSinglePlugin
+import com.lagradost.cloudstream3.plugins.RepositoryManager
 import com.lagradost.cloudstream3.receivers.VideoDownloadRestartReceiver
 import com.lagradost.cloudstream3.services.SubscriptionWorkManager
 import com.lagradost.cloudstream3.syncproviders.AccountManager
@@ -1359,6 +1361,19 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             }
         } else if (lastError == null) {
             ioSafe {
+                // SidStream: seed the pre-configured plugin repositories and the
+                // default provider on first launch, so the app is ready to stream
+                // without any manual setup.
+                val seededSidStreamDefaults = RepositoryManager.seedSidStreamDefaults()
+                if (seededSidStreamDefaults) {
+                    if (DataStoreHelper.currentHomePage == null) {
+                        DataStoreHelper.currentHomePage =
+                            RepositoryManager.SIDSTREAM_DEFAULT_PROVIDER
+                    }
+                    // Refresh repository dependent UI (setup / extensions screens).
+                    main { afterRepositoryLoadedEvent.invoke(true) }
+                }
+
                 DataStoreHelper.currentHomePage?.let { homeApi ->
                     mainPluginsLoadedEvent.invoke(loadSinglePlugin(this@MainActivity, homeApi))
                 } ?: run {
@@ -1376,6 +1391,15 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                         )
                     } else {
                         ___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins(this@MainActivity)
+                    }
+
+                    // SidStream: on first launch, automatically download all plugins
+                    // from the pre-configured repositories so streaming works right away.
+                    if (seededSidStreamDefaults) {
+                        PluginManager.___DO_NOT_CALL_FROM_A_PLUGIN_downloadNotExistingPluginsAndLoad(
+                            this@MainActivity,
+                            AutoDownloadMode.All
+                        )
                     }
 
                     //Automatically download not existing plugins, using mode specified.

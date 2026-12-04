@@ -98,12 +98,27 @@ android {
                 keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
             }
         }
+
+        // SidStream release signing. The CI workflow (.github/workflows/build-sidstream.yml)
+        // provides SIDSTREAM_KEYSTORE_PATH + passwords so release APKs are always signed
+        // and installable on any device. When the env vars are absent (local builds),
+        // the release build simply stays unsigned, as before.
+        if (System.getenv("SIDSTREAM_KEYSTORE_PATH") != null) {
+            create("sidstream") {
+                storeFile = file(System.getenv("SIDSTREAM_KEYSTORE_PATH"))
+                storePassword = System.getenv("SIDSTREAM_STORE_PASSWORD")
+                keyAlias = System.getenv("SIDSTREAM_KEY_ALIAS")
+                keyPassword = System.getenv("SIDSTREAM_KEY_PASSWORD")
+            }
+        }
     }
 
     compileSdk = libs.versions.compileSdk.get().toInt()
 
     defaultConfig {
-        applicationId = "com.lagradost.cloudstream3"
+        // SidStream: separate applicationId so the app can be installed
+        // alongside the official CloudStream without package conflicts.
+        applicationId = "com.sidstream.app"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = libs.versions.versionCode.get().toInt()
@@ -147,6 +162,11 @@ android {
             isDebuggable = false
             isMinifyEnabled = false
             isShrinkResources = false
+            // SidStream: sign release builds when a SidStream keystore is configured,
+            // so the produced APK installs cleanly on phones and TV sticks.
+            if (signingConfigs.names.contains("sidstream")) {
+                signingConfig = signingConfigs.getByName("sidstream")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

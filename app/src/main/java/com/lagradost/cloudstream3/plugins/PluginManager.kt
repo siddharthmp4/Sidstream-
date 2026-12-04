@@ -65,6 +65,10 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.io.File
 import java.io.InputStreamReader
+import java.lang.reflect.Modifier
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 // Different keys for local and not since local can be removed at any time without app knowing, hence the local are getting rebuilt on every app start
 const val PLUGINS_KEY = "PLUGINS_KEY"
@@ -671,6 +675,11 @@ object PluginManager {
             } else {
                 pluginInstance.load()
             }
+            // SidStream: neutralize donation/nag popup kits bundled inside this
+            // plugin file (best effort, see the function docs). Runs right after
+            // load() because plugins hand the Activity to their donation manager
+            // inside load().
+            disableBundledDonationPopups(loader, context)
             Log.i(TAG, "Loaded plugin ${data.internalName} successfully")
             currentlyLoading = null
             true
@@ -683,6 +692,83 @@ object PluginManager {
             )
             currentlyLoading = null
             false
+        }
+    }
+
+    /**
+     * SidStream: donation/nag popup neutralizer.
+     *
+     * Some third-party plugin repositories (notably the bundled CNCVerse and
+     * Phisher repos) ship a "donation kit" inside their plugin files that
+     * grabs the host Activity and repeatedly shows "support the repo"
+     * dialogs on top of the app, e.g. "Help Keep CNCVerse Alive",
+     * "Support Phisher Repo", "Not affiliated with CloudStream" or
+     * "Can't donate? Watch an Ad to Support".
+     *
+     * These popups come from the remote plugin files, not from this app's
+     * code, so they cannot be removed by editing app resources alone.
+     * Instead, right after a plugin is loaded we best-effort neutralize the
+     * known donation managers inside that plugin's own classloader:
+     *  1. seed the SharedPreferences "last shown"/cooldown keys those kits
+     *     use, so their own "shown recently" gate makes checkAndShow()
+     *     return early, and
+     *  2. reflectively clear the stored Activity reference (CNCVerse kit)
+     *     and set the "dialog showing" gate flags (Phisher kit), so nothing
+     *     can be shown even if the pref gates change in a future plugin.
+     *
+     * This only touches classes named *.donation.DonationManager and the
+     * SharedPreferences files/keys those kits use. Providers, catalogs and
+     * functional dialogs (e.g. Cloudflare-solver WebViews) are untouched.
+     */
+    private fun disableBundledDonationPopups(loader: ClassLoader, context: Context) {
+        // 1) Pre-seed the cooldown/last-shown gates (CNCVerse kit + Phisher kit).
+        try {
+            val today = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+            context.getSharedPreferences("cncverse_donation", Context.MODE_PRIVATE)
+                .edit()
+                .putString("last_shown_day", today)
+                .apply()
+            context.getSharedPreferences("phisher_donation_prefs", Context.MODE_PRIVATE)
+                .edit()
+                .putLong(
+                    "phisher_donation_last_shown_v2",
+                    System.currentTimeMillis() + 365L * 24 * 60 * 60 * 1000
+                )
+                .apply()
+        } catch (t: Throwable) {
+            logError(t)
+        }
+
+        // 2) Reflectively neutralize donation managers inside this plugin's dex.
+        val managerClassNames = listOf(
+            "com.cncverse.donation.DonationManager", // CNCVerse repo plugins
+            "com.phisher98.donation.DonationManager", // Phisher repo plugins
+            "com.raghav.donation.DonationManager", // forks of the same kit
+        )
+        for (className in managerClassNames) {
+            try {
+                val cls = loader.loadClass(className)
+                val instance = runCatching { cls.getField("INSTANCE").get(null) }.getOrNull()
+
+                // CNCVerse style: private static WeakReference<AppCompatActivity> activityRef
+                runCatching {
+                    val field = cls.getDeclaredField("activityRef")
+                    field.isAccessible = true
+                    val owner = if (Modifier.isStatic(field.modifiers)) null else instance
+                    field.set(owner, null)
+                }
+
+                // Phisher style: private @Volatile isDialogShowing / isLaunching gates
+                for (flagName in listOf("isDialogShowing", "isLaunching")) {
+                    runCatching {
+                        val field = cls.getDeclaredField(flagName)
+                        field.isAccessible = true
+                        field.set(instance, true)
+                    }
+                }
+            } catch (_: Throwable) {
+                // Plugin does not bundle this donation kit - nothing to do.
+            }
         }
     }
 

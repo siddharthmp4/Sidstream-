@@ -139,6 +139,24 @@ object RepositoryManager {
     /** DataStore key that marks the SidStream defaults as already seeded. */
     const val SIDSTREAM_SEEDED_KEY = "SIDSTREAM_SEEDED_DEFAULTS"
 
+    /** DataStore key that marks the CNCVerse homepage migration as applied. */
+    const val SIDSTREAM_HOMEPAGE_MIGRATION_KEY = "SIDSTREAM_HOMEPAGE_CNCVERSE_MIGRATED"
+
+    /**
+     * SidStream: preferred homepage providers, in order. The homepage is stored
+     * as a provider *name* (see DataStoreHelper.currentHomePage). These are
+     * homepage-capable providers from the bundled CNCVerse repository
+     * ("Sidify Movie and TV"); the one-time migration in MainActivity picks the
+     * first one that is actually installed on the device.
+     */
+    val SIDSTREAM_HOMEPAGE_PREFERENCES: List<String> = listOf(
+        "Rtally",
+        "CastleTvProvider",
+    )
+
+    /** Last-resort homepage provider name if nothing from the repo is installed. */
+    const val SIDSTREAM_DEFAULT_HOMEPAGE = "Rtally"
+
     /**
      * SidStream: seeds the bundled repositories exactly once, on the first
      * launch of the app. Safe to call on every app start; it only seeds when

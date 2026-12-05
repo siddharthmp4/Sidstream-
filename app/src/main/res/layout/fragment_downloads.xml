@@ -93,7 +93,7 @@
                 android:layout_margin="10dp"
                 android:layout_weight="1"
                 android:orientation="vertical"
-                android:visibility="visible">
+                android:visibility="gone">
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -244,7 +244,7 @@
                     android:layout_height="wrap_content"
 
                     android:layout_gravity="center"
-                    android:text="@string/stream"
+                    android:text="@string/youtube_download"
                     android:textColor="?attr/textColor" />
 
                 <ImageView
@@ -254,7 +254,7 @@
                     android:layout_gravity="center"
                     android:background="@drawable/outline_drawable"
 
-                    android:contentDescription="@string/stream"
+                    android:contentDescription="@string/youtube_download"
                     android:focusable="true"
                     android:nextFocusLeft="@id/download_appbar"
                     android:nextFocusDown="@id/download_list"
@@ -375,8 +375,8 @@
         <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
             android:id="@+id/download_stream_button"
             style="@style/ExtendedFloatingActionButton"
-            android:contentDescription="@string/stream"
-            android:text="@string/stream"
+            android:contentDescription="@string/youtube_download"
+            android:text="@string/youtube_download"
             android:textColor="?attr/textColor"
             app:icon="@drawable/ic_network_stream" />
     </LinearLayout>

@@ -36,7 +36,7 @@ import com.lagradost.cloudstream3.mvvm.observe
 import com.lagradost.cloudstream3.ui.ViewHolderState
 import com.lagradost.cloudstream3.ui.WatchType
 import com.lagradost.cloudstream3.ui.account.AccountHelper.showAccountEditDialog
-import com.lagradost.cloudstream3.ui.account.AccountHelper.showAccountSelectLinear
+import com.lagradost.cloudstream3.ui.home.HomeFragment.Companion.selectHomepage
 import com.lagradost.cloudstream3.ui.account.AccountViewModel
 import com.lagradost.cloudstream3.ui.result.FOCUS_SELF
 import com.lagradost.cloudstream3.ui.result.ResultFragment.bindLogo
@@ -56,6 +56,7 @@ import com.lagradost.cloudstream3.utils.DataStoreHelper
 import com.lagradost.cloudstream3.utils.ImageLoader.loadImage
 import com.lagradost.cloudstream3.utils.SingleSelectionHelper.showBottomDialog
 import com.lagradost.cloudstream3.utils.SingleSelectionHelper.showOptionSelectStringRes
+import com.lagradost.cloudstream3.utils.UIHelper.navigate
 import com.lagradost.cloudstream3.utils.UIHelper.fixPaddingStatusbarMargin
 import com.lagradost.cloudstream3.utils.UIHelper.fixPaddingStatusbarView
 import com.lagradost.cloudstream3.utils.UIHelper.populateChips
@@ -551,7 +552,7 @@ class HomeParentItemAdapterPreview(
             }
 
             headProfilePicCard?.setOnClickListener {
-                activity?.showAccountSelectLinear()
+                activity.navigate(R.id.navigation_settings)
             }
 
             fun showAccountEditBox(context: Context): Boolean {
@@ -581,7 +582,7 @@ class HomeParentItemAdapterPreview(
             }
 
             alternateHeadProfilePicCard?.setOnClickListener {
-                activity?.showAccountSelectLinear()
+                activity.navigate(R.id.navigation_settings)
             }
 
             (binding as? FragmentHomeHeadTvBinding)?.apply {
@@ -640,6 +641,13 @@ class HomeParentItemAdapterPreview(
             }
 
             (binding as? FragmentHomeHeadBinding)?.apply {
+                val selectProvider = View.OnClickListener { view ->
+                    view.context.selectHomepage(viewModel.apiName.value) { api ->
+                        viewModel.loadAndCancel(api, forceReload = true, fromUI = true)
+                    }
+                }
+                homeProviderSelector.setOnClickListener(selectProvider)
+                alternateHomeProviderSelector.setOnClickListener(selectProvider)
                 homeSearch.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
                     override fun onQueryTextSubmit(query: String): Boolean {
                         viewModel.queryTextSubmit(query)

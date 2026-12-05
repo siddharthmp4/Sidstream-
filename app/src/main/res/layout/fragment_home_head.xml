@@ -57,6 +57,16 @@
                 app:searchIcon="@drawable/search_icon"
                 tools:ignore="RtlSymmetry" />
 
+            <ImageButton
+                android:id="@+id/home_provider_selector"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/home_change_provider_img_des"
+                android:padding="12dp"
+                android:src="@drawable/ic_baseline_keyboard_arrow_down_24"
+                app:tint="?attr/textColor" />
+
             <LinearLayout
                 android:id="@+id/home_head_profile_padding"
                 android:layout_width="50dp"
@@ -164,6 +174,16 @@
         android:gravity="end"
         android:orientation="horizontal"
         android:paddingHorizontal="0dp">
+
+        <ImageButton
+            android:id="@+id/alternate_home_provider_selector"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/home_change_provider_img_des"
+            android:padding="12dp"
+            android:src="@drawable/ic_baseline_keyboard_arrow_down_24"
+            app:tint="?attr/textColor" />
 
         <LinearLayout
             android:id="@+id/alternate_home_head_profile_padding"

@@ -1370,32 +1370,6 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                     main { afterRepositoryLoadedEvent.invoke(true) }
                 }
 
-                // SidStream: one-time homepage migration. Earlier builds left the
-                // homepage unset (showing "None") or seeded an older default
-                // provider. The app should now open on CNCVerse ("Sidify Movie
-                // and TV") content: pick the first installed homepage-capable
-                // provider from that repository. Runs exactly once, so a homepage
-                // the user picks later in settings is never overwritten.
-                if (getKey<Boolean>(RepositoryManager.SIDSTREAM_HOMEPAGE_MIGRATION_KEY, false) != true) {
-                    val currentHome = DataStoreHelper.currentHomePage
-                    val unsetOrLegacy = currentHome == null ||
-                        currentHome == "CastleTvProvider" || // old SidStream seeded default
-                        currentHome == "https://plugin.p2pdownloadapi.com" // older seeded default
-                    if (unsetOrLegacy) {
-                        val installedCncProviders = PluginManager.getPluginsOnline()
-                            .filter { it.url?.contains("NivinCNC") == true }
-                            .map { it.internalName }
-                        val chosenHome = RepositoryManager.SIDSTREAM_HOMEPAGE_PREFERENCES
-                            .firstOrNull { pref ->
-                                installedCncProviders.any { it.equals(pref, ignoreCase = true) }
-                            }
-                            ?: installedCncProviders.firstOrNull()
-                            ?: RepositoryManager.SIDSTREAM_DEFAULT_HOMEPAGE
-                        DataStoreHelper.currentHomePage = chosenHome
-                    }
-                    setKey(RepositoryManager.SIDSTREAM_HOMEPAGE_MIGRATION_KEY, true)
-                }
-
                 DataStoreHelper.currentHomePage?.let { homeApi ->
                     mainPluginsLoadedEvent.invoke(loadSinglePlugin(this@MainActivity, homeApi))
                 } ?: run {
@@ -1757,6 +1731,10 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             itemRippleColor = rippleColor
             itemActiveIndicatorColor = rippleColor
             setupWithNavController(navController)
+            // Keep search and settings in the navigation graph (and on the TV rail),
+            // Search remains on the phone bar; settings is in the home profile.
+            menu.findItem(R.id.navigation_library).isVisible = false
+            menu.findItem(R.id.navigation_settings).isVisible = false
             setOnItemSelectedListener { item ->
                 onNavDestinationSelected(
                     item,

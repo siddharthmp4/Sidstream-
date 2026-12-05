@@ -19,10 +19,17 @@
             android:layout_rowWeight="1"
             android:layout_marginTop="20dp"
             android:layout_marginBottom="10dp"
-            android:text="@string/stream"
+            android:text="@string/youtube_download"
             android:textColor="?attr/textColor"
             android:textSize="20sp"
             android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingBottom="8dp"
+            android:text="@string/link_download_note"
+            android:textColor="?attr/grayTextColor" />
 
         <EditText
             android:id="@+id/stream_url"
@@ -73,6 +80,13 @@
 
             <requestFocus />
         </com.google.android.material.button.MaterialButton>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/download_btt"
+            style="@style/BlackButton"
+            android:layout_width="wrap_content"
+            android:layout_gravity="center_vertical|end"
+            android:text="@string/download" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/cancel_btt"

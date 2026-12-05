@@ -1,5 +1,7 @@
 package com.lagradost.cloudstream3.ui.download
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.app.Activity
 import android.app.Dialog
 import android.content.ClipboardManager
@@ -14,6 +16,8 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.core.widget.doOnTextChanged
@@ -51,6 +55,10 @@ import com.lagradost.cloudstream3.utils.UIHelper.fixSystemBarsPadding
 import com.lagradost.cloudstream3.utils.UIHelper.hideKeyboard
 import com.lagradost.cloudstream3.utils.UIHelper.navigate
 import com.lagradost.cloudstream3.utils.UIHelper.setAppBarNoScrollFlagsOnTV
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.net.URI
 
 const val DOWNLOAD_NAVIGATE_TO = "downloadpage"
@@ -61,6 +69,29 @@ class DownloadFragment : BaseFragment<FragmentDownloadsBinding>(
 
     private val downloadViewModel: DownloadViewModel by activityViewModels()
     private val downloadQueueViewModel: DownloadQueueViewModel by activityViewModels()
+    private var pendingLinkDownload: Pair<String, String?>? = null
+    private val writePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val request = pendingLinkDownload
+        pendingLinkDownload = null
+        if (granted && request != null) downloadLink(request.first, request.second)
+        else if (!granted) showToast(R.string.link_download_permission, Toast.LENGTH_LONG)
+    }
+
+    private fun downloadLink(url: String, referer: String?) {
+        val appContext = context?.applicationContext ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val resolved = withContext(Dispatchers.IO) { LinkDownload.resolve(url) }
+                LinkDownload.enqueue(appContext, resolved, referer)
+                val quality = resolved.quality ?: getString(R.string.link_download_original_quality)
+                Toast.makeText(appContext, getString(R.string.link_download_started, quality), Toast.LENGTH_LONG).show()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Toast.makeText(appContext, getString(R.string.link_download_failed), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     private fun View.setLayoutWidth(weight: Long) {
         val param = LinearLayout.LayoutParams(
@@ -356,6 +387,24 @@ class DownloadFragment : BaseFragment<FragmentDownloadsBinding>(
                 )
                 dialog.dismissSafe(activity)
             }
+        }
+
+        binding.downloadBtt.setOnClickListener {
+            val url = binding.streamUrl.text?.toString()?.trim().orEmpty()
+            if (url.isEmpty()) {
+                showToast(R.string.error_invalid_url, Toast.LENGTH_SHORT)
+                return@setOnClickListener
+            }
+            val referer = binding.streamReferer.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+            ) {
+                pendingLinkDownload = url to referer
+                writePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            } else {
+                downloadLink(url, referer)
+            }
+            dialog.dismissSafe(activity)
         }
 
         binding.cancelBtt.setOnClickListener {

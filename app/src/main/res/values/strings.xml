@@ -81,6 +81,12 @@
     <string name="deselect_all">Deselect All</string>
     <string name="update_started">Update Started</string>
     <string name="stream">Network stream</string>
+    <string name="youtube_download">YouTube download</string>
+    <string name="link_download_note">Download saves direct MP4 links or the best available combined YouTube MP4 to system Downloads. Quality varies; playlists and separate audio/video streams are not supported.</string>
+    <string name="link_download_permission">Storage permission is required to save this video.</string>
+    <string name="link_download_original_quality">original quality</string>
+    <string name="link_download_started">Download started (%1$s). Check system Downloads for progress.</string>
+    <string name="link_download_failed">Could not start download. Use a direct MP4 or a supported public YouTube video.</string>
     <string name="open_local_video">Open local video</string>
     <string name="error_loading_links_toast">Error Loading Links</string>
     <string name="error_file_io_toast">Error occurred when writing to the file. Try setting a new download directory.</string>

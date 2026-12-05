@@ -1757,6 +1757,10 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             itemRippleColor = rippleColor
             itemActiveIndicatorColor = rippleColor
             setupWithNavController(navController)
+            // Keep search and settings in the navigation graph (and on the TV rail),
+            // but access them from the home header on phones.
+            menu.findItem(R.id.navigation_search).isVisible = false
+            menu.findItem(R.id.navigation_settings).isVisible = false
             setOnItemSelectedListener { item ->
                 onNavDestinationSelected(
                     item,
